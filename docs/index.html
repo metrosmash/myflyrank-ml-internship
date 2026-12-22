@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A leakage-aware, client-grouped evaluation of whether prior search metrics can help analysts prioritize pages with declining impressions.">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>Can prior search metrics flag pages with declining impressions? | FlyRank Capstone</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172521;
+      --muted: #52645d;
+      --paper: #f5f7f4;
+      --surface: #ffffff;
+      --line: #d7e1db;
+      --green: #17684f;
+      --green-dark: #104c3a;
+      --mint: #e4f2eb;
+      --blue: #477a96;
+      --amber: #c47a24;
+      --slate: #83918b;
+      --max: 1120px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    a { color: var(--green-dark); }
+    a:hover { color: var(--green); }
+    a:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+    .wrap { width: min(var(--max), calc(100% - 40px)); margin-inline: auto; }
+
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .86);
+    }
+
+    .topbar-inner {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      color: var(--green-dark);
+      font-size: .82rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    nav { display: flex; flex-wrap: wrap; gap: 16px; }
+    nav a { color: var(--muted); font-size: .84rem; text-decoration: none; }
+    nav a:hover { color: var(--green-dark); }
+
+    .hero { padding: clamp(52px, 9vw, 104px) 0 54px; }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--green);
+      font-size: .76rem;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 {
+      max-width: 900px;
+      margin-bottom: 20px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.5rem, 6.7vw, 5.25rem);
+      font-weight: 500;
+      letter-spacing: -.055em;
+      line-height: 1.03;
+    }
+
+    .dek {
+      max-width: 730px;
+      margin-bottom: 28px;
+      color: var(--muted);
+      font-size: clamp(1.05rem, 2vw, 1.28rem);
+    }
+
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; }
+    .pill {
+      padding: 6px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: .77rem;
+      font-weight: 650;
+    }
+
+    .abstract {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 26px;
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: 0 16px 40px rgba(27, 55, 43, .06);
+    }
+
+    .abstract h2 {
+      margin: 3px 0 0;
+      color: var(--green-dark);
+      font-size: .8rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .abstract p { margin: 0; }
+
+    main { padding-bottom: 70px; }
+    .section {
+      padding: 68px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section-heading {
+      display: grid;
+      grid-template-columns: 70px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 28px;
+    }
+
+    .section-number {
+      padding-top: 7px;
+      color: var(--green);
+      font-size: .76rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+    }
+
+    h2 {
+      margin-bottom: 8px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 500;
+      letter-spacing: -.035em;
+      line-height: 1.15;
+    }
+
+    .section-intro { max-width: 720px; margin: 0; color: var(--muted); }
+    .prose { max-width: 800px; }
+    .prose p:last-child { margin-bottom: 0; }
+
+    .decision-card {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--line);
+    }
+
+    .decision-card > div { padding: 24px; background: var(--surface); }
+    .decision-card h3 { margin-bottom: 8px; color: var(--green-dark); font-size: .95rem; }
+    .decision-card p { margin: 0; color: var(--muted); }
+
+    .data-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 26px 0;
+    }
+
+    .stat {
+      min-height: 112px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+
+    .stat strong {
+      display: block;
+      color: var(--green-dark);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.85rem;
+      font-weight: 500;
+      line-height: 1.2;
+    }
+
+    .stat span { color: var(--muted); font-size: .82rem; }
+
+    .note {
+      padding: 17px 20px;
+      border-left: 4px solid var(--amber);
+      border-radius: 0 10px 10px 0;
+      background: #fff7eb;
+      color: #4f3b24;
+    }
+
+    .note p:last-child { margin-bottom: 0; }
+
+    .method-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    .method-card {
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+
+    .method-card h3 { margin-bottom: 8px; font-size: 1rem; }
+    .method-card p { margin: 0; color: var(--muted); font-size: .92rem; }
+    code { color: var(--green-dark); font-family: ui-monospace, "Cascadia Code", monospace; font-size: .9em; }
+
+    .results-lede {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin: 24px 0 32px;
+    }
+
+    .result-callout {
+      padding: 22px;
+      border-radius: 14px;
+      background: var(--green-dark);
+      color: #fff;
+    }
+
+    .result-callout:nth-child(2) { background: #315d78; }
+    .result-callout:nth-child(3) { background: #5d675f; }
+    .result-callout strong {
+      display: block;
+      margin-bottom: 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 2rem;
+      font-weight: 500;
+      line-height: 1.2;
+    }
+    .result-callout span { color: rgba(255, 255, 255, .83); font-size: .83rem; }
+
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+
+    figure {
+      min-width: 0;
+      margin: 0;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+
+    figure h3 { margin-bottom: 4px; font-size: 1.05rem; }
+    .chart-subtitle { margin-bottom: 16px; color: var(--muted); font-size: .82rem; }
+    svg { display: block; width: 100%; height: auto; overflow: visible; }
+    svg text { fill: var(--muted); font-family: system-ui, sans-serif; font-size: 12px; }
+    .chart-grid { stroke: #e6ece8; stroke-width: 1; }
+    .chart-axis { stroke: #aab8b0; stroke-width: 1; }
+    .chart-whisker { stroke: #233b31; stroke-width: 2; }
+    .chart-cap { stroke: #233b31; stroke-width: 2; }
+    .bar-baseline { fill: var(--slate); }
+    .bar-logistic { fill: var(--green); }
+    .bar-tree { fill: var(--blue); }
+    .bar-random { fill: var(--amber); }
+
+    figcaption { margin-top: 10px; color: var(--muted); font-size: .8rem; }
+
+    .table-wrap { overflow-x: auto; margin: 26px 0 10px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      font-variant-numeric: tabular-nums;
+    }
+    caption {
+      padding: 0 0 10px;
+      color: var(--muted);
+      font-size: .84rem;
+      text-align: left;
+    }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: right; }
+    th { color: var(--muted); font-size: .82rem; font-weight: 700; }
+    th:first-child, td:first-child { text-align: left; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .metric-note { color: var(--muted); font-size: .84rem; }
+
+    .ranked-list { display: grid; gap: 12px; padding: 0; list-style: none; counter-reset: rec; }
+    .ranked-list li {
+      display: grid;
+      grid-template-columns: 46px 1fr;
+      gap: 16px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      counter-increment: rec;
+    }
+    .ranked-list li::before {
+      content: "0" counter(rec);
+      color: var(--green);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.4rem;
+    }
+    .ranked-list h3 { margin: 0 0 4px; font-size: 1rem; }
+    .ranked-list p { margin: 0; color: var(--muted); font-size: .92rem; }
+
+    .repro-list { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
+    .repro-list a {
+      display: inline-block;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      font-size: .85rem;
+      text-decoration: none;
+    }
+
+    .credit {
+      padding: 28px;
+      border-radius: 16px;
+      background: var(--mint);
+    }
+    .credit p { margin-bottom: 8px; }
+    .credit p:last-child { margin-bottom: 0; }
+
+    footer { padding: 24px 0 38px; color: var(--muted); font-size: .8rem; }
+    .back-to-top { float: right; }
+
+    @media (max-width: 760px) {
+      .abstract { grid-template-columns: 1fr; gap: 10px; padding: 22px; }
+      .section-heading { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
+      .data-stats { grid-template-columns: repeat(2, 1fr); }
+      .charts, .results-lede { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 520px) {
+      .wrap { width: min(var(--max), calc(100% - 28px)); }
+      .topbar-inner { align-items: flex-start; flex-direction: column; padding: 12px 0; gap: 8px; }
+      nav { gap: 8px 14px; }
+      .hero { padding-top: 50px; }
+      .decision-card, .method-grid { grid-template-columns: 1fr; }
+      .section { padding: 48px 0; }
+      figure { padding: 16px; }
+      th, td { padding: 10px 8px; font-size: .82rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top">FlyRank · Capstone</a>
+      <nav aria-label="Paper sections">
+        <a href="#problem">Problem</a>
+        <a href="#data">Data</a>
+        <a href="#method">Method</a>
+        <a href="#results">Results</a>
+        <a href="#recommendations">Recommendations</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap">
+      <section class="hero" aria-labelledby="paper-title">
+        <p class="eyebrow">A public, reproducible capstone paper</p>
+        <h1 id="paper-title">Can prior search metrics flag pages with declining impressions?</h1>
+        <p class="dek">A leakage-aware test of a human-review queue, evaluated on pages from clients held out of model training.</p>
+        <div class="hero-meta" aria-label="Study overview">
+          <span class="pill">30,000 starter rows</span>
+          <span class="pill">26,612 eligible pages</span>
+          <span class="pill">5 client-grouped folds</span>
+          <span class="pill">Seed 42</span>
+        </div>
+      </section>
+
+      <section class="abstract" aria-labelledby="abstract-title">
+        <h2 id="abstract-title">Abstract</h2>
+        <p>This paper asks whether search metrics from one 30-day period can help analysts find content pages whose impressions fall in the next period. It uses the bundled FlyRank starter release: 30,000 pseudonymized page rows, of which 26,612 with positive prior-window impressions across 31 clients were eligible. A greater-than-20% drop in impressions defines decline, and logistic regression and a shallow decision tree are evaluated against prior-volume and random-ranking baselines with five-fold stratified client-grouped cross-validation. Logistic regression reached mean Precision@20 of 0.900 ± 0.035 and Precision@50 of 0.836 ± 0.052, while random-ranking expectations were 0.623 ± 0.038 at both cutoffs. The result supports a human-review queue for this snapshot's decline label, but does not establish later-period performance, causal impact, or CTR-opportunity prediction.</p>
+      </section>
+
+      <section class="section" id="problem" aria-labelledby="problem-title">
+        <div class="section-heading">
+          <span class="section-number">01 / CONTEXT</span>
+          <div>
+            <h2 id="problem-title">Introduction / Problem statement</h2>
+            <p class="section-intro">The operational decision is where an analyst should spend the next block of review time—not what a system should automatically publish.</p>
+          </div>
+        </div>
+        <div class="prose">
+          <p>Content teams can have thousands of pages and limited time to inspect them. A ranked queue can help surface pages with a measured decline in search impressions so a person can check whether the signal is real, whether the page changed, and whether an update is appropriate.</p>
+          <p>This study tests a narrow version of that decision: can information available in the preceding 30 days rank pages that later meet the dataset's impression-decline definition? It does not test whether a page's click-through rate (CTR) is unusually low for its search position.</p>
+        </div>
+        <div class="decision-card" style="margin-top:24px">
+          <div>
+            <h3>Supported by these results</h3>
+            <p>Prioritize a human review of pages likely to meet this snapshot's impression-decline label.</p>
+          </div>
+          <div>
+            <h3>Not established here</h3>
+            <p>Rank CTR opportunities, predict a future calendar period, or claim that a content change causes recovery.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="data" aria-labelledby="data-title">
+        <div class="section-heading">
+          <span class="section-number">02 / INPUT</span>
+          <div>
+            <h2 id="data-title">Data</h2>
+            <p class="section-intro">The final W05 model uses the bundled starter release—not the separate warehouse or query-table analyses.</p>
+          </div>
+        </div>
+        <div class="data-stats" aria-label="Dataset summary">
+          <div class="stat"><strong>30,000</strong><span>page rows in the starter CSV</span></div>
+          <div class="stat"><strong>44</strong><span>source columns</span></div>
+          <div class="stat"><strong>32</strong><span>pseudonymized clients in source</span></div>
+          <div class="stat"><strong>26,612</strong><span>eligible rows after prior-volume filter</span></div>
+        </div>
+        <div class="prose">
+          <p><strong>Release and grain.</strong> The analysis uses <code>data/raw/content_refresh_anonymized.csv</code>, the repository's 30,000-row teaching starter release. Each row represents one pseudonymized content item. No warehouse tables were joined for these reported model results.</p>
+          <p><strong>Windows.</strong> The source is a snapshot with trailing-90-day metrics and explicit comparison windows. The target compares impressions in the most recent 30 days with the preceding 30 days; model features use only the preceding 30-day window (days 31–60 back relative to the snapshot). The supplied documentation does not identify an absolute export date, so no calendar date is inferred.</p>
+          <p><strong>Eligibility and exclusions.</strong> Pages with zero prior-window impressions do not have a meaningful prior-window CTR denominator and were excluded (3,388 rows). The eligible cohort contains 26,612 pages across 31 clients. Pseudonymous client IDs are used only to define validation groups; content IDs, label-source fields, URLs, and raw search queries are not model features or displayed in this paper.</p>
+        </div>
+      </section>
+
+      <section class="section" id="method" aria-labelledby="method-title">
+        <div class="section-heading">
+          <span class="section-number">03 / DESIGN</span>
+          <div>
+            <h2 id="method-title">Methodology</h2>
+            <p class="section-intro">The feature window ends before the label window, and the validation split keeps each client entirely on one side of a fold.</p>
+          </div>
+        </div>
+        <div class="method-grid">
+          <article class="method-card">
+            <h3>Label</h3>
+            <p>A page is positive when <code>trend_direction == "down"</code>: impressions in the most recent 30 days are more than 20% below the preceding 30 days. The target is impression decline, not CTR underperformance.</p>
+          </article>
+          <article class="method-card">
+            <h3>Pre-outcome features</h3>
+            <p>Log-transformed previous-30-day impressions, log-transformed previous-30-day clicks, and CTR calculated from those same preceding-window totals. No trailing-90-day aggregate or outcome-window metric is used.</p>
+          </article>
+          <article class="method-card">
+            <h3>Models and baselines</h3>
+            <p>Class-weighted logistic regression and a depth-5 decision tree are compared with a prior-volume ranker (previous impressions) and the random-ranking expectation (each test fold's positive rate).</p>
+          </article>
+          <article class="method-card">
+            <h3>Validation and leakage checks</h3>
+            <p>Five-fold stratified group cross-validation uses client ID as the group and seed 42. Each eligible row is tested once; train/test client overlap is rejected. Target-source columns and identifiers are not predictors. This is a held-out-client test within one snapshot, not a time-based test.</p>
+          </article>
+        </div>
+        <p class="metric-note" style="margin-top:18px">For each method, the displayed score is the mean of the five fold-level Precision@K values; ± is the standard deviation across folds, not a confidence interval.</p>
+      </section>
+
+      <section class="section" id="results" aria-labelledby="results-title">
+        <div class="section-heading">
+          <span class="section-number">04 / FINDINGS</span>
+          <div>
+            <h2 id="results-title">Results</h2>
+            <p class="section-intro">Both models beat the target-matched baselines on mean Precision@K; the logistic model had the highest mean at both review-queue sizes.</p>
+          </div>
+        </div>
+
+        <div class="results-lede" aria-label="Headline results">
+          <div class="result-callout"><strong>0.900</strong><span>Logistic regression Precision@20 (mean fold score)</span></div>
+          <div class="result-callout"><strong>0.836</strong><span>Logistic regression Precision@50 (mean fold score)</span></div>
+          <div class="result-callout"><strong>0.623</strong><span>Random-ranking expectation at either cutoff</span></div>
+        </div>
+
+        <div class="charts">
+          <figure aria-labelledby="chart20-title">
+            <h3 id="chart20-title">Precision@20</h3>
+            <p class="chart-subtitle">Share of the top 20 ranked test pages with the decline label</p>
+            <svg viewBox="0 0 700 300" role="img" aria-labelledby="chart20-svg-title chart20-svg-desc">
+              <title id="chart20-svg-title">Precision at 20 across four ranking methods</title>
+              <desc id="chart20-svg-desc">Logistic regression 0.900 plus or minus 0.035, decision tree 0.820 plus or minus 0.057, random expectation 0.623 plus or minus 0.038, prior-volume baseline 0.520 plus or minus 0.217. Error bars show one fold standard deviation.</desc>
+              <line class="chart-grid" x1="210" y1="42" x2="210" y2="252"/>
+              <line class="chart-grid" x1="320" y1="42" x2="320" y2="252"/>
+              <line class="chart-grid" x1="430" y1="42" x2="430" y2="252"/>
+              <line class="chart-grid" x1="540" y1="42" x2="540" y2="252"/>
+              <line class="chart-grid" x1="650" y1="42" x2="650" y2="252"/>
+              <text x="198" y="75" text-anchor="end">Logistic regression</text>
+              <rect class="bar-logistic" x="210" y="58" width="396" height="22" rx="4"/>
+              <line class="chart-whisker" x1="590.6" y1="69" x2="621.4" y2="69"/><line class="chart-cap" x1="590.6" y1="63" x2="590.6" y2="75"/><line class="chart-cap" x1="621.4" y1="63" x2="621.4" y2="75"/>
+              <text x="198" y="123" text-anchor="end">Decision tree</text>
+              <rect class="bar-tree" x="210" y="106" width="360.8" height="22" rx="4"/>
+              <line class="chart-whisker" x1="545.7" y1="117" x2="596.0" y2="117"/><line class="chart-cap" x1="545.7" y1="111" x2="545.7" y2="123"/><line class="chart-cap" x1="596.0" y1="111" x2="596.0" y2="123"/>
+              <text x="198" y="171" text-anchor="end">Random expectation</text>
+              <rect class="bar-random" x="210" y="154" width="274.1" height="22" rx="4"/>
+              <line class="chart-whisker" x1="467.4" y1="165" x2="500.8" y2="165"/><line class="chart-cap" x1="467.4" y1="159" x2="467.4" y2="171"/><line class="chart-cap" x1="500.8" y1="159" x2="500.8" y2="171"/>
+              <text x="198" y="219" text-anchor="end">Prior-volume baseline</text>
+              <rect class="bar-baseline" x="210" y="202" width="228.8" height="22" rx="4"/>
+              <line class="chart-whisker" x1="343.3" y1="213" x2="534.3" y2="213"/><line class="chart-cap" x1="343.3" y1="207" x2="343.3" y2="219"/><line class="chart-cap" x1="534.3" y1="207" x2="534.3" y2="219"/>
+              <line class="chart-axis" x1="210" y1="252" x2="650" y2="252"/>
+              <text x="210" y="276" text-anchor="middle">0%</text><text x="320" y="276" text-anchor="middle">25%</text><text x="430" y="276" text-anchor="middle">50%</text><text x="540" y="276" text-anchor="middle">75%</text><text x="650" y="276" text-anchor="middle">100%</text>
+            </svg>
+            <figcaption>Bars show the mean across five client-grouped test folds; whiskers show ±1 fold SD.</figcaption>
+          </figure>
+
+          <figure aria-labelledby="chart50-title">
+            <h3 id="chart50-title">Precision@50</h3>
+            <p class="chart-subtitle">Share of the top 50 ranked test pages with the decline label</p>
+            <svg viewBox="0 0 700 300" role="img" aria-labelledby="chart50-svg-title chart50-svg-desc">
+              <title id="chart50-svg-title">Precision at 50 across four ranking methods</title>
+              <desc id="chart50-svg-desc">Logistic regression 0.836 plus or minus 0.052, decision tree 0.784 plus or minus 0.026, random expectation 0.623 plus or minus 0.038, prior-volume baseline 0.524 plus or minus 0.182. Error bars show one fold standard deviation.</desc>
+              <line class="chart-grid" x1="210" y1="42" x2="210" y2="252"/>
+              <line class="chart-grid" x1="320" y1="42" x2="320" y2="252"/>
+              <line class="chart-grid" x1="430" y1="42" x2="430" y2="252"/>
+              <line class="chart-grid" x1="540" y1="42" x2="540" y2="252"/>
+              <line class="chart-grid" x1="650" y1="42" x2="650" y2="252"/>
+              <text x="198" y="75" text-anchor="end">Logistic regression</text>
+              <rect class="bar-logistic" x="210" y="58" width="367.8" height="22" rx="4"/>
+              <line class="chart-whisker" x1="554.9" y1="69" x2="600.7" y2="69"/><line class="chart-cap" x1="554.9" y1="63" x2="554.9" y2="75"/><line class="chart-cap" x1="600.7" y1="63" x2="600.7" y2="75"/>
+              <text x="198" y="123" text-anchor="end">Decision tree</text>
+              <rect class="bar-tree" x="210" y="106" width="344.96" height="22" rx="4"/>
+              <line class="chart-whisker" x1="543.5" y1="117" x2="566.4" y2="117"/><line class="chart-cap" x1="543.5" y1="111" x2="543.5" y2="123"/><line class="chart-cap" x1="566.4" y1="111" x2="566.4" y2="123"/>
+              <text x="198" y="171" text-anchor="end">Random expectation</text>
+              <rect class="bar-random" x="210" y="154" width="274.1" height="22" rx="4"/>
+              <line class="chart-whisker" x1="467.4" y1="165" x2="500.8" y2="165"/><line class="chart-cap" x1="467.4" y1="159" x2="467.4" y2="171"/><line class="chart-cap" x1="500.8" y1="159" x2="500.8" y2="171"/>
+              <text x="198" y="219" text-anchor="end">Prior-volume baseline</text>
+              <rect class="bar-baseline" x="210" y="202" width="230.56" height="22" rx="4"/>
+              <line class="chart-whisker" x1="360.5" y1="213" x2="520.6" y2="213"/><line class="chart-cap" x1="360.5" y1="207" x2="360.5" y2="219"/><line class="chart-cap" x1="520.6" y1="207" x2="520.6" y2="219"/>
+              <line class="chart-axis" x1="210" y1="252" x2="650" y2="252"/>
+              <text x="210" y="276" text-anchor="middle">0%</text><text x="320" y="276" text-anchor="middle">25%</text><text x="430" y="276" text-anchor="middle">50%</text><text x="540" y="276" text-anchor="middle">75%</text><text x="650" y="276" text-anchor="middle">100%</text>
+            </svg>
+            <figcaption>Bars show the mean across five client-grouped test folds; whiskers show ±1 fold SD.</figcaption>
+          </figure>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <caption>Mean fold Precision@K ± standard deviation; all methods use the same test folds.</caption>
+            <thead><tr><th scope="col">Ranking method</th><th scope="col">Precision@20</th><th scope="col">Precision@50</th></tr></thead>
+            <tbody>
+              <tr><td>Logistic regression</td><td>0.900 ± 0.035</td><td>0.836 ± 0.052</td></tr>
+              <tr><td>Decision tree</td><td>0.820 ± 0.057</td><td>0.784 ± 0.026</td></tr>
+              <tr><td>Random-ranking expectation</td><td>0.623 ± 0.038</td><td>0.623 ± 0.038</td></tr>
+              <tr><td>Prior-volume baseline</td><td>0.520 ± 0.217</td><td>0.524 ± 0.182</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="metric-note">The test-fold random expectation is based on the positive rate of each fold. The overall eligible-cohort decline rate is 0.611; the mean test-fold rate is 0.623 because folds have different sizes and class mixes.</p>
+        <p class="note"><strong>Interpretation:</strong> Logistic regression's mean precision was 27.7 percentage points above random expectation at 20 and 21.3 points above it at 50. These are aggregate ranking results for held-out clients in one snapshot—not estimates of how the model will perform in a later period.</p>
+      </section>
+
+      <section class="section" id="limitations" aria-labelledby="limitations-title">
+        <div class="section-heading">
+          <span class="section-number">05 / BOUNDARIES</span>
+          <div>
+            <h2 id="limitations-title">Limitations &amp; honest framing</h2>
+            <p class="section-intro">These measurements are directional evidence for review prioritization, not proof of durable predictive or business impact.</p>
+          </div>
+        </div>
+        <div class="prose">
+          <p><strong>Single snapshot.</strong> Client-grouped validation tests transfer to unseen clients represented in this snapshot. It does not test a later calendar period, production drift, or performance after a content intervention.</p>
+          <p><strong>Narrow target.</strong> The label captures a defined change in impressions. A decline can have many causes and is not the same thing as low CTR at a comparable search position. Although the original capstone question concerned CTR opportunities, this W05 model does not answer it.</p>
+          <p><strong>Ranking metric only.</strong> Precision@20 and Precision@50 describe the top of a ranked list. They do not show probability calibration, recall across all pages, analyst time saved, or the effect of acting on a recommendation. Fold standard deviations also show meaningful variation across client groups.</p>
+          <p><strong>No causal claim.</strong> The evaluation is observational and contains no intervention/control design. It cannot show that changing content will recover impressions or clicks.</p>
+        </div>
+      </section>
+
+      <section class="section" id="recommendations" aria-labelledby="recommendations-title">
+        <div class="section-heading">
+          <span class="section-number">06 / NEXT STEPS</span>
+          <div>
+            <h2 id="recommendations-title">Ranked recommendations</h2>
+            <p class="section-intro">Use the result to order human investigation, then gather the evidence needed for the next decision.</p>
+          </div>
+        </div>
+        <ol class="ranked-list">
+          <li><div><h3>Start with a human-reviewed decline queue</h3><p>Use the logistic-regression ranking to prioritize inspection within a comparable population. Reconfirm current impressions and page context before taking action.</p></div></li>
+          <li><div><h3>Diagnose before changing content</h3><p>Check seasonality, technical issues, indexing, query mix, and recent edits. A model score is a triage signal, not a reason code or an instruction to rewrite a page.</p></div></li>
+          <li><div><h3>Validate on a later time window</h3><p>Before deployment, freeze the feature and label definitions and test on a genuinely later period, with client and temporal boundaries that match the intended use.</p></div></li>
+          <li><div><h3>Build a separate CTR-opportunity target</h3><p>If the business decision is about low CTR at comparable position, define that outcome directly with a volume floor and position-aware comparison; evaluate it separately from impression decline.</p></div></li>
+          <li><div><h3>Measure action outcomes prospectively</h3><p>Track what analysts reviewed, what they changed, and subsequent outcomes. Use a suitable controlled design before attributing any improvement to the recommendations.</p></div></li>
+        </ol>
+      </section>
+
+      <section class="section" id="reproducibility" aria-labelledby="reproducibility-title">
+        <div class="section-heading">
+          <span class="section-number">07 / RE-RUN</span>
+          <div>
+            <h2 id="reproducibility-title">Reproducibility</h2>
+            <p class="section-intro">The analysis notebooks and source repository provide the path from problem framing to the reported grouped evaluation.</p>
+          </div>
+        </div>
+        <p>W05 uses seed 42 and five-fold <code>StratifiedGroupKFold</code> by client. Its saved outputs include aggregate metrics and do not require publishing row-level identifiers.</p>
+        <ul class="repro-list">
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship">Repository</a></li>
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship/blob/main/work/notebooks/w01_research_question.ipynb">W01 · Research question</a></li>
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship/blob/main/work/notebooks/w02_ml_task_framing.ipynb">W02 · Task framing</a></li>
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship/blob/main/work/notebooks/w03_data_contract.ipynb">W03 · Data contract</a></li>
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship/blob/main/work/notebooks/w03_feature_leakage_check.ipynb">W03 · Leakage check</a></li>
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship/blob/main/work/notebooks/w04_signal_audit.ipynb">W04 · Signal audit</a></li>
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship/blob/main/work/notebooks/w04_baseline_score.ipynb">W04 · Baseline</a></li>
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship/blob/main/work/notebooks/w05_model.ipynb">W05 · Model and validation</a></li>
+          <li><a href="https://github.com/metrosmash/myflyrank-ml-internship/blob/main/work/notebooks/capstone.ipynb">Capstone notebook</a></li>
+        </ul>
+      </section>
+
+      <section class="section" id="acknowledgments" aria-labelledby="acknowledgments-title">
+        <div class="section-heading">
+          <span class="section-number">08 / CREDIT</span>
+          <div>
+            <h2 id="acknowledgments-title">Acknowledgments &amp; data credit</h2>
+            <p class="section-intro">The dataset makes this applied evaluation possible.</p>
+          </div>
+        </div>
+        <div class="credit">
+          <p><strong>Built on the <a href="https://flyrank.ai" target="_blank" rel="noopener noreferrer">FlyRank ML Internship dataset</a>.</strong></p>
+          <p>This paper reports aggregate evaluation results from its anonymized starter release. No client names, page identifiers, URLs, or raw search queries are published here.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>FlyRank ML Internship · Capstone research paper</span>
+      <a class="back-to-top" href="#top">Back to top ↑</a>
+    </div>
+  </footer>
+</body>
+</html>
